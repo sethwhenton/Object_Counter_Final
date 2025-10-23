@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""Database Functions - MySQL Version
-Migrated functions that work with our new MySQL models using UUID primary keys
+"""Database Functions - SQLAlchemy Version
+Shared database helpers using SQLAlchemy models with UUID primary keys
 """
 from typing import Optional, List, Dict, Any, Union
 import os
@@ -17,7 +17,7 @@ from .outputs import Output
 
 
 def init_database() -> None:
-    """Initialize MySQL database with default object types"""
+    """Initialize database with default object types"""
     try:
         # Ensure database is connected
         database.reload()
@@ -65,7 +65,7 @@ def init_database() -> None:
 
 
 def get_object_type_by_name(name) -> None:
-    """Get object type by name using MySQL engine"""
+    """Get object type by name using the configured engine"""
     try:
         return database.get_by_name(ObjectType, name)
     except Exception as e:
@@ -74,7 +74,7 @@ def get_object_type_by_name(name) -> None:
 
 
 def save_prediction_result(image_path, object_type_name, predicted_count, description=None, pred_confidence=0.85) -> None:
-    """Save a prediction result to MySQL database using UUID models"""
+    """Save a prediction result to the database using UUID models"""
     try:
         # Get object type
         object_type = get_object_type_by_name(object_type_name)
@@ -114,7 +114,7 @@ def save_prediction_result(image_path, object_type_name, predicted_count, descri
 
 
 def update_correction(output_id, corrected_count) -> None:
-    """Update a prediction with user correction using MySQL engine"""
+    """Update a prediction with user correction using the configured engine"""
     try:
         # Get output record by UUID
         output = database.get(Output, output_id)
@@ -138,7 +138,7 @@ def update_correction(output_id, corrected_count) -> None:
 
 
 def get_all_object_types() -> None:
-    """Get all object types from MySQL database"""
+    """Get all object types from the database"""
     try:
         return database.get_all(ObjectType)
     except Exception as e:
@@ -147,7 +147,7 @@ def get_all_object_types() -> None:
 
 
 def get_all_outputs() -> None:
-    """Get all outputs from MySQL database"""
+    """Get all outputs from the database"""
     try:
         return database.get_all(Output)
     except Exception as e:
@@ -156,7 +156,7 @@ def get_all_outputs() -> None:
 
 
 def get_all_inputs() -> None:
-    """Get all inputs from MySQL database"""
+    """Get all inputs from the database"""
     try:
         return database.get_all(Input)
     except Exception as e:
@@ -165,7 +165,7 @@ def get_all_inputs() -> None:
 
 
 def get_all_results(page=1, per_page=10, object_type_filter=None):
-    """Get all results with pagination and filtering from MySQL database"""
+    """Get all results with pagination and filtering from the database"""
     try:
         # Get all outputs first
         all_outputs = database.get_all(Output)

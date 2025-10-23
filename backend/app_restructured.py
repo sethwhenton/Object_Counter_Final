@@ -1,15 +1,8 @@
 #!/usr/bin/python3
-"""Flask Application - Restructured with MySQL, Flask-RESTful, and Swagger
-Updated to use the new MySQL database functions and models with modern API structure
+"""Flask Application - Restructured with SQLAlchemy, Flask-RESTful, and Swagger
+Updated to use SQLAlchemy-powered database functions and models with modern API structure
 """
 import os
-
-# Set MySQL environment variables before importing anything else
-os.environ['OBJ_DETECT_MYSQL_USER'] = 'obj_detect_dev'
-os.environ['OBJ_DETECT_MYSQL_PWD'] = 'obj_detect_dev_pwd'
-os.environ['OBJ_DETECT_MYSQL_HOST'] = 'localhost'
-os.environ['OBJ_DETECT_MYSQL_DB'] = 'obj_detect_dev_db'
-os.environ['OBJ_DETECT_ENV'] = 'development'
 
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
@@ -20,7 +13,7 @@ from datetime import datetime
 from werkzeug.utils import secure_filename
 from config import config, allowed_file
 
-# Import new MySQL database functions
+# Import database functions
 from storage.database_functions import (
     init_database, get_object_type_by_name, save_prediction_result,
     update_correction, get_all_object_types, get_output_by_id,
@@ -28,7 +21,7 @@ from storage.database_functions import (
     get_all_results
 )
 
-# Import MySQL models
+# Import ORM models
 from storage.object_types import ObjectType
 from storage.inputs import Input
 from storage.outputs import Output
@@ -67,7 +60,7 @@ swagger_template = {
     "swagger": "2.0",
     "info": {
         "title": "Object Counting API",
-        "description": "AI-powered object counting API with MySQL backend",
+        "description": "AI-powered object counting API with SQLAlchemy backend",
         "version": "2.0.0",
         "contact": {
             "name": "AI Engineering Lab",
@@ -83,7 +76,7 @@ swagger_template = {
 
 swagger = Swagger(app, config=swagger_config, template=swagger_template)
 
-# Initialize MySQL database
+# Initialize database
 init_database()
 
 # Initialize the AI pipeline with error handling
@@ -131,7 +124,7 @@ class HealthResource(Resource):
             object_types_count = len(get_all_object_types())
             return {
                 "status": "healthy", 
-                "message": "Object Counting API is running (MySQL)",
+                "message": "Object Counting API is running",
                 "database": "connected",
                 "object_types": object_types_count,
                 "pipeline_available": pipeline is not None
@@ -359,7 +352,7 @@ class CountObjectsResource(Resource):
         }
     })
     def post(self):
-        """Upload image and get object count prediction stored in MySQL database"""
+        """Upload image and get object count prediction stored in the database"""
         
         # Check if pipeline is available
         if pipeline is None:
@@ -424,7 +417,7 @@ class CountObjectsResource(Resource):
             avg_confidence = result["confidence_metrics"]["average_confidence"]
             quality_score = result["quality_assessment"]["quality_score"]
             
-            # Save result to MySQL database (store relative path)
+            # Save result to the database (store relative path)
             output_record = save_prediction_result(
                 image_path=unique_filename,  # Store just the filename, not full path
                 object_type_name=object_type_name,
@@ -680,7 +673,7 @@ class CorrectPredictionResource(Resource):
             if not isinstance(corrected_count, int) or corrected_count < 0:
                 return {"error": "corrected_count must be a non-negative integer"}, 400
             
-            # Update the prediction using MySQL function
+            # Update the prediction using database helper
             updated_output = update_correction(result_id, corrected_count)
             
             return {
@@ -993,7 +986,7 @@ class DeleteResultResource(Resource):
     def delete(self, result_id):
         """Delete a specific result and its associated data"""
         try:
-            # Use MySQL function to delete
+            # Use database helper to delete
             delete_success = delete_output(result_id)
             
             if delete_success:
@@ -1085,7 +1078,7 @@ def serve_uploaded_file(filename):
 if __name__ == '__main__':
     # Create uploads directory if it doesn't exist
     os.makedirs('uploads', exist_ok=True)
-    print("Starting Object Counting API (Restructured with MySQL)...")
+    print("Starting Object Counting API (SQLAlchemy backend)...")
     print("Available endpoints:")
     print("  GET  /health - Health check")
     print("  POST /test-pipeline - Test the AI pipeline")

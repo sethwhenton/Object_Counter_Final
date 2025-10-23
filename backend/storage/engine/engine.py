@@ -20,19 +20,17 @@ class Engine:
 
     def __init__(self) -> None:
         """intialize the Engine"""
-        # setup connection to MySQL
-        OBJ_DETECT_MYSQL_USER = getenv('OBJ_DETECT_MYSQL_USER')
-        OBJ_DETECT_MYSQL_PWD = getenv('OBJ_DETECT_MYSQL_PWD')
-        OBJ_DETECT_MYSQL_HOST = getenv('OBJ_DETECT_MYSQL_HOST')
-        OBJ_DETECT_MYSQL_DB = getenv('OBJ_DETECT_MYSQL_DB')
+        database_url = getenv('DATABASE_URL', 'sqlite:///./app.db')
         OBJ_DETECT_ENV = getenv('OBJ_DETECT_ENV')
-        if OBJ_DETECT_ENV != 'test':
-            # Use PyMySQL instead of mysqldb for Windows compatibility
-            exec_db = f'mysql+pymysql://{OBJ_DETECT_MYSQL_USER}:{OBJ_DETECT_MYSQL_PWD}@{OBJ_DETECT_MYSQL_HOST}/{OBJ_DETECT_MYSQL_DB}'
-        else:  # Configure an SQLITE DB instance for testing
-            exec_db = f'sqlite:///{OBJ_DETECT_MYSQL_DB}'
-        # Create the engine
-        self.__engine = create_engine(exec_db, pool_pre_ping=True)
+
+        engine_options = {
+            'pool_pre_ping': True
+        }
+
+        if database_url.startswith('sqlite'):
+            engine_options['connect_args'] = {"check_same_thread": False}
+
+        self.__engine = create_engine(database_url, **engine_options)
 
         if OBJ_DETECT_ENV == 'test':
             # Drop all tables to ensure a clean slate for testing
