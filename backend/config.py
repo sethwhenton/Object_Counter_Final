@@ -9,11 +9,8 @@ class Config:
     # Flask settings
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
     
-    # MySQL Database settings - Primary configuration
-    OBJ_DETECT_MYSQL_USER = os.environ.get('OBJ_DETECT_MYSQL_USER', 'obj_detect_dev')
-    OBJ_DETECT_MYSQL_PWD = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'obj_detect_dev_pwd')
-    OBJ_DETECT_MYSQL_HOST = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'localhost')
-    OBJ_DETECT_MYSQL_DB = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_dev_db')
+    # Database settings
+    DATABASE_URL = os.environ.get('DATABASE_URL', 'sqlite:///./app.db')
     OBJ_DETECT_ENV = os.environ.get('OBJ_DETECT_ENV', 'development')
     
     # File upload settings
@@ -42,10 +39,7 @@ class TestingConfig(Config):
     """Testing configuration"""
     TESTING = True
     OBJ_DETECT_ENV = 'test'
-    OBJ_DETECT_MYSQL_USER = os.environ.get('OBJ_DETECT_MYSQL_USER', 'obj_detect_test')
-    OBJ_DETECT_MYSQL_PWD = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'obj_detect_test_pwd')
-    OBJ_DETECT_MYSQL_HOST = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'localhost')
-    OBJ_DETECT_MYSQL_DB = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_test_db')
+    DATABASE_URL = os.environ.get('DATABASE_URL', 'sqlite:///./test_app.db')
 
 # Configuration dictionary
 config = {

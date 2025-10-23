@@ -30,10 +30,7 @@ def test_ci_components():
     
     # Set up local environment
     os.environ['OBJ_DETECT_ENV'] = 'test'
-    os.environ['OBJ_DETECT_MYSQL_USER'] = 'obj_detect_dev'
-    os.environ['OBJ_DETECT_MYSQL_PWD'] = 'obj_detect_dev_pwd'
-    os.environ['OBJ_DETECT_MYSQL_HOST'] = 'localhost'
-    os.environ['OBJ_DETECT_MYSQL_DB'] = 'obj_detect_test_db'
+    os.environ['DATABASE_URL'] = 'sqlite:///./test_app.db'
     
     tests = [
         ("python tests/test_runner.py --test api", "API Tests"),

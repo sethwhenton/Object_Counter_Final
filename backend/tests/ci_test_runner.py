@@ -18,10 +18,7 @@ def setup_ci_environment():
     
     # Set CI-specific environment variables
     os.environ['OBJ_DETECT_ENV'] = 'test'
-    os.environ['OBJ_DETECT_MYSQL_USER'] = os.environ.get('OBJ_DETECT_MYSQL_USER', 'root')
-    os.environ['OBJ_DETECT_MYSQL_PWD'] = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'root')
-    os.environ['OBJ_DETECT_MYSQL_HOST'] = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'mysql')
-    os.environ['OBJ_DETECT_MYSQL_DB'] = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_test_db')
+    os.environ['DATABASE_URL'] = os.environ.get('DATABASE_URL', 'sqlite:///./test_app.db')
     
     print("✅ CI environment configured")
 

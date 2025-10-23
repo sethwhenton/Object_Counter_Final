@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Storage Tests for Database Operations
-Test MySQL database operations, model creation, relationships, and constraints
+Test database operations, model creation, relationships, and constraints
 """
 import unittest
 import os

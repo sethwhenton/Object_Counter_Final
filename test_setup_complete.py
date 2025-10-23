@@ -13,8 +13,8 @@ def test_imports():
         import flask
         print("SUCCESS: Flask imported")
         
-        import pymysql
-        print("SUCCESS: PyMySQL imported")
+        import sqlite3
+        print("SUCCESS: sqlite3 available")
         
         import sqlalchemy
         print("SUCCESS: SQLAlchemy imported")
@@ -32,11 +32,8 @@ def test_database_connection():
     print("\nTesting database connection...")
     
     try:
-        # Set environment variables
-        os.environ['OBJ_DETECT_MYSQL_USER'] = 'obj_detect_dev'
-        os.environ['OBJ_DETECT_MYSQL_PWD'] = 'obj_detect_dev_pwd'
-        os.environ['OBJ_DETECT_MYSQL_HOST'] = 'localhost'
-        os.environ['OBJ_DETECT_MYSQL_DB'] = 'obj_detect_dev_db'
+        # Set environment variables for SQLite
+        os.environ['DATABASE_URL'] = 'sqlite:///./app.db'
         os.environ['OBJ_DETECT_ENV'] = 'development'
         
         # Import and test
@@ -66,7 +63,7 @@ def main():
     # Test database
     if not test_database_connection():
         print("\nERROR: Database test failed")
-        print("TIP: Run: python backend/setup_mysql.py")
+        print("TIP: Ensure DATABASE_URL points to a writable SQLite path")
         return False
     
     print("\nSUCCESS: All tests passed!")

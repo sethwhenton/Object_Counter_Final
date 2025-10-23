@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Test Runner for Object Counting API
-Comprehensive test runner for the restructured MySQL application
+Comprehensive test runner for the application using SQLite-backed storage
 """
 import os
 import sys
@@ -86,10 +86,7 @@ def check_test_environment():
     
     # Check environment variables
     required_env_vars = [
-        'OBJ_DETECT_MYSQL_USER',
-        'OBJ_DETECT_MYSQL_PWD',
-        'OBJ_DETECT_MYSQL_HOST',
-        'OBJ_DETECT_MYSQL_DB',
+        'DATABASE_URL',
         'OBJ_DETECT_ENV'
     ]
     
@@ -103,9 +100,9 @@ def check_test_environment():
     if os.environ.get('OBJ_DETECT_ENV') != 'test':
         issues.append("OBJ_DETECT_ENV should be set to 'test' for testing")
     
-    # Check if test database name is correct
-    if os.environ.get('OBJ_DETECT_MYSQL_DB') != 'obj_detect_test_db':
-        issues.append("Test database should be 'obj_detect_test_db'")
+    database_url = os.environ.get('DATABASE_URL')
+    if database_url and not database_url.startswith('sqlite'):
+        issues.append("DATABASE_URL should point to a SQLite database for tests")
     
     # Check if required modules can be imported
     try:
