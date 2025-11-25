@@ -1,21 +1,40 @@
-
+import os
 from datetime import timedelta
 from typing import Optional, List, Dict, Any, Union
-from typing import Optional, List, Dict, Any, Union
-import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
+
 class Config:
     """Base configuration class"""
     
     # Flask settings
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
     
-    # MySQL Database settings - Primary configuration
-    OBJ_DETECT_MYSQL_USER = os.environ.get('OBJ_DETECT_MYSQL_USER', 'obj_detect_dev')
-    OBJ_DETECT_MYSQL_PWD = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'obj_detect_dev_pwd')
-    OBJ_DETECT_MYSQL_HOST = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'localhost')
-    OBJ_DETECT_MYSQL_DB = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_dev_db')
+    # Database settings
     OBJ_DETECT_ENV = os.environ.get('OBJ_DETECT_ENV', 'development')
     
+    # Construct DATABASE_URL if not present
+    DATABASE_URL = os.environ.get('DATABASE_URL')
+    
+    if not DATABASE_URL:
+        DB_ENGINE = os.environ.get('DB_ENGINE', 'mysql')
+        
+        if DB_ENGINE == 'sqlite':
+            # Default SQLite DB
+            db_path = os.environ.get('OBJ_DETECT_MYSQL_DB', 'dev.db')
+            if not db_path.endswith('.db') and not db_path.endswith('.sqlite'):
+                 db_path += '.db'
+            DATABASE_URL = f"sqlite:///{db_path}"
+        else:
+            # MySQL Defaults
+            USER = os.environ.get('OBJ_DETECT_MYSQL_USER', 'obj_detect_dev')
+            PWD = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'obj_detect_dev_pwd')
+            HOST = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'localhost')
+            DB = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_dev_db')
+            DATABASE_URL = f"mysql+pymysql://{USER}:{PWD}@{HOST}/{DB}"
+
     # File upload settings
     UPLOAD_FOLDER = 'uploads'
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
@@ -42,10 +61,15 @@ class TestingConfig(Config):
     """Testing configuration"""
     TESTING = True
     OBJ_DETECT_ENV = 'test'
-    OBJ_DETECT_MYSQL_USER = os.environ.get('OBJ_DETECT_MYSQL_USER', 'obj_detect_test')
-    OBJ_DETECT_MYSQL_PWD = os.environ.get('OBJ_DETECT_MYSQL_PWD', 'obj_detect_test_pwd')
-    OBJ_DETECT_MYSQL_HOST = os.environ.get('OBJ_DETECT_MYSQL_HOST', 'localhost')
-    OBJ_DETECT_MYSQL_DB = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_test_db')
+    
+    # Override DATABASE_URL for testing if not explicitly set
+    # Prefer sqlite for testing unless configured otherwise
+    if not os.environ.get('DATABASE_URL'):
+        DB_NAME = os.environ.get('OBJ_DETECT_MYSQL_DB', 'obj_detect_test_db')
+        # Use file-based sqlite for tests, ensuring it is a distinct file
+        if not DB_NAME.endswith('.db') and not DB_NAME.endswith('.sqlite'):
+             DB_NAME += '.db'
+        DATABASE_URL = f"sqlite:///{DB_NAME}"
 
 # Configuration dictionary
 config = {

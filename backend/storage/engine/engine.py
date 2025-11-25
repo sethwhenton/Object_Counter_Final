@@ -1,14 +1,10 @@
 #!/usr/bin/python3
 """Engine - Module"""
 from typing import Optional, List, Dict, Any, Union
-from sqlalchemy import create_engine
-from typing import Optional, List, Dict, Any, Union
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import scoped_session, sessionmaker
-from typing import Optional, List, Dict, Any, Union
 from ..base_model import Base
-from typing import Optional, List, Dict, Any, Union
 from os import getenv
-from typing import Optional, List, Dict, Any, Union
 from datetime import datetime
 
 
@@ -18,23 +14,45 @@ class Engine:
     __session = None
     __engine = None
 
-    def __init__(self) -> None:
-        """intialize the Engine"""
-        # setup connection to MySQL
-        OBJ_DETECT_MYSQL_USER = getenv('OBJ_DETECT_MYSQL_USER')
-        OBJ_DETECT_MYSQL_PWD = getenv('OBJ_DETECT_MYSQL_PWD')
-        OBJ_DETECT_MYSQL_HOST = getenv('OBJ_DETECT_MYSQL_HOST')
-        OBJ_DETECT_MYSQL_DB = getenv('OBJ_DETECT_MYSQL_DB')
-        OBJ_DETECT_ENV = getenv('OBJ_DETECT_ENV')
-        if OBJ_DETECT_ENV != 'test':
-            # Use PyMySQL instead of mysqldb for Windows compatibility
-            exec_db = f'mysql+pymysql://{OBJ_DETECT_MYSQL_USER}:{OBJ_DETECT_MYSQL_PWD}@{OBJ_DETECT_MYSQL_HOST}/{OBJ_DETECT_MYSQL_DB}'
-        else:  # Configure an SQLITE DB instance for testing
-            exec_db = f'sqlite:///{OBJ_DETECT_MYSQL_DB}'
+    def __init__(self, url: str = None) -> None:
+        """intialize the Engine
+        Args:
+            url: Database connection URL
+        """
+        if url:
+            exec_db = url
+        else:
+            # Fallback for backward compatibility or direct instantiation
+            exec_db = getenv('DATABASE_URL')
+            
+            if not exec_db:
+                # setup connection to MySQL using old env vars
+                OBJ_DETECT_MYSQL_USER = getenv('OBJ_DETECT_MYSQL_USER')
+                OBJ_DETECT_MYSQL_PWD = getenv('OBJ_DETECT_MYSQL_PWD')
+                OBJ_DETECT_MYSQL_HOST = getenv('OBJ_DETECT_MYSQL_HOST')
+                OBJ_DETECT_MYSQL_DB = getenv('OBJ_DETECT_MYSQL_DB')
+                OBJ_DETECT_ENV = getenv('OBJ_DETECT_ENV')
+                
+                if OBJ_DETECT_ENV != 'test':
+                    if OBJ_DETECT_MYSQL_USER and OBJ_DETECT_MYSQL_PWD and OBJ_DETECT_MYSQL_HOST and OBJ_DETECT_MYSQL_DB:
+                         exec_db = f'mysql+pymysql://{OBJ_DETECT_MYSQL_USER}:{OBJ_DETECT_MYSQL_PWD}@{OBJ_DETECT_MYSQL_HOST}/{OBJ_DETECT_MYSQL_DB}'
+                    else:
+                         # Defaults if env vars are missing
+                         exec_db = 'sqlite:///dev.db' 
+                else:  # Configure an SQLITE DB instance for testing
+                    exec_db = f'sqlite:///{OBJ_DETECT_MYSQL_DB}' if OBJ_DETECT_MYSQL_DB else 'sqlite:///test.db'
+
         # Create the engine
         self.__engine = create_engine(exec_db, pool_pre_ping=True)
 
-        if OBJ_DETECT_ENV == 'test':
+        if exec_db.startswith('sqlite'):
+            @event.listens_for(self.__engine, "connect")
+            def set_sqlite_pragma(dbapi_connection, connection_record):
+                cursor = dbapi_connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
+
+        if getenv('OBJ_DETECT_ENV') == 'test':
             # Drop all tables to ensure a clean slate for testing
             Base.metadata.drop_all(self.__engine)
             Base.metadata.create_all(self.__engine)  # Recreate tables for testing

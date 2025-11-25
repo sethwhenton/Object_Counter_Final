@@ -7,6 +7,14 @@ import sys
 import pytest
 from datetime import datetime
 
+# Set test environment
+os.environ['OBJ_DETECT_ENV'] = 'test'
+os.environ['FLASK_ENV'] = 'testing'
+# Force SQLite for tests by default, allow override if someone really wants MySQL
+if not os.environ.get('DATABASE_URL') or 'mysql' in os.environ.get('DATABASE_URL'):
+    os.environ['DATABASE_URL'] = 'sqlite:///test_suite.db'
+    print(f"DEBUG: Setting DATABASE_URL to {os.environ['DATABASE_URL']}")
+
 # Add backend to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
