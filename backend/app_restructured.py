@@ -5,11 +5,11 @@ Updated to use the new MySQL database functions and models with modern API struc
 import os
 
 # Set MySQL environment variables before importing anything else
-os.environ['OBJ_DETECT_MYSQL_USER'] = 'obj_detect_dev'
-os.environ['OBJ_DETECT_MYSQL_PWD'] = 'obj_detect_dev_pwd'
-os.environ['OBJ_DETECT_MYSQL_HOST'] = 'localhost'
-os.environ['OBJ_DETECT_MYSQL_DB'] = 'obj_detect_dev_db'
-os.environ['OBJ_DETECT_ENV'] = 'development'
+# os.environ['OBJ_DETECT_MYSQL_USER'] = 'obj_detect_dev'
+# os.environ['OBJ_DETECT_MYSQL_PWD'] = 'obj_detect_dev_pwd'
+# os.environ['OBJ_DETECT_MYSQL_HOST'] = 'localhost'
+# os.environ['OBJ_DETECT_MYSQL_DB'] = 'obj_detect_dev_db'
+# os.environ['OBJ_DETECT_ENV'] = 'development'
 
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS

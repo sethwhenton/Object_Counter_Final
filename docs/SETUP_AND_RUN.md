@@ -11,6 +11,27 @@
 
 Your backend is already set up and ready to run! Here's what was installed:
 
+#### Database Configuration (New!)
+
+You can now switch between MySQL and SQLite easily.
+
+1.  Copy `.env.example` to `.env`:
+    ```bash
+    cp .env.example .env
+    ```
+
+2.  Edit `.env` to select your database engine (default is MySQL, but SQLite is easier for local dev):
+    ```bash
+    DB_ENGINE=sqlite
+    # or
+    DB_ENGINE=mysql
+    ```
+    
+3.  Initialize the database:
+    ```bash
+    python backend/manage_db.py init
+    ```
+
 #### Virtual Environment
 - ✅ Created fresh virtual environment in `backend/venv/`
 - ✅ Activated and upgraded pip

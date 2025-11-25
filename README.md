@@ -16,9 +16,44 @@ The application uses a sophisticated AI pipeline:
 
 ### Prerequisites
 - Python 3.8+ (tested with Python 3.13.7)
-- MySQL 8.0+ (tested with MySQL 9.4.0)
+- MySQL 8.0+ (optional, can use SQLite for development)
 - Node.js 18+ (for frontend)
 - Git
+
+### Configuration
+
+The application is configurable via environment variables or a `.env` file.
+
+1. Copy the example configuration:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Configure your database in `.env`:
+   - **SQLite** (Default/Recommended for local dev):
+     ```bash
+     DB_ENGINE=sqlite
+     ```
+   - **MySQL**:
+     ```bash
+     DB_ENGINE=mysql
+     OBJ_DETECT_MYSQL_USER=your_user
+     OBJ_DETECT_MYSQL_PWD=your_password
+     OBJ_DETECT_MYSQL_HOST=localhost
+     OBJ_DETECT_MYSQL_DB=obj_detect_dev_db
+     ```
+   - Or set `DATABASE_URL` directly:
+     ```bash
+     DATABASE_URL=sqlite:///dev.db
+     # or
+     DATABASE_URL=mysql+pymysql://user:pass@host/db
+     ```
+
+3. Initialize the database:
+   ```bash
+   # From backend directory
+   python manage_db.py init
+   ```
 
 ### Option 1: Use Batch Files (Windows - Easiest)
 
