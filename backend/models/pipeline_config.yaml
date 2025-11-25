@@ -1,0 +1,39 @@
+pipeline:
+  device_preference: "cuda"  # "cuda" or "cpu"
+  
+  segmentation:
+    type: "sam"
+    variant: "vit_b"
+    checkpoint_path: "sam_vit_b_01ec64.pth"
+    download_url: "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth"
+    hyperparameters:
+      points_per_side: 16
+      pred_iou_thresh: 0.7
+      stability_score_thresh: 0.85
+      min_mask_region_area: 500
+      
+  classification:
+    type: "resnet50"
+    model_id: "microsoft/resnet-50"
+    
+  label_mapping:
+    type: "zero_shot"
+    model_id: "typeform/distilbert-base-uncased-mnli"
+    candidate_labels:
+      - "person"
+      - "car"
+      - "bus"
+      - "bicycle"
+      - "motorcycle"
+      - "dog"
+      - "cat"
+      - "bird"
+      - "tree"
+      - "building"
+      - "road"
+      - "sky"
+
+  processing:
+    top_n_segments: 10
+    confidence_threshold: 0.7
+    min_segments_for_quality: 5

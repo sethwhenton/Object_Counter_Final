@@ -335,6 +335,7 @@ Just run the batch files or follow the manual setup instructions and start count
 
 - `docs/API_DOCUMENTATION.md` - Complete API documentation
 - `docs/SETUP_AND_RUN.md` - Detailed setup and troubleshooting guide
+- `docs/pipeline_config.md` - AI Pipeline configuration guide
 - `CI_CD_SETUP.md` - CI/CD pipeline setup and configuration
 - `frontend/README.md` - Frontend-specific documentation
 - `backend/PHASE_7_COMPLETION_SUMMARY.md` - Latest development updates
