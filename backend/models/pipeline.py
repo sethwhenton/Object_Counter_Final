@@ -1,14 +1,15 @@
-
 from PIL import Image
-from segment_anything import SamAutomaticMaskGenerator, sam_model_registry
-from transformers import AutoImageProcessor, AutoModelForImageClassification, pipeline
 import numpy as np
 import os
 import time
 import torch
 import torch.nn.functional as F
 import torchvision.transforms as tf
-import urllib.request
+from models.config_loader import load_config
+from models.segmenters.sam import SAMSegmenter
+from models.classifiers.resnet import ResNetClassifier
+from models.label_mappers.zero_shot import ZeroShotLabelMapper
+
 # Import performance monitor for stage tracking
 try:
     from performance_monitor import get_performance_monitor
@@ -19,36 +20,39 @@ except ImportError:
 
 class ObjectCountingPipeline:
     """
-    AI Pipeline for counting objects in images using:
-    1. SAM (Segment Anything Model) for segmentation
-    2. ResNet-50 for classification
-    3. DistilBERT for zero-shot label mapping
+    AI Pipeline for counting objects in images using configurable components:
+    1. Segmentation (Default: SAM)
+    2. Classification (Default: ResNet-50)
+    3. Label Mapping (Default: DistilBERT zero-shot)
     """
     
-    def __init__(self):
+    def __init__(self, config=None):
         """Initialize all models and components"""
         print("Initializing Object Counting Pipeline...")
         
+        # Load configuration if not provided
+        if config is None:
+            self.config = load_config()
+        else:
+            self.config = config
+            
+        self.pipeline_config = self.config.get("pipeline", {})
+        self.processing_config = self.pipeline_config.get("processing", {})
+        
         # Configuration
-        self.TOP_N = 10  # Number of top segments to process
-        self.CONFIDENCE_THRESHOLD = 0.7  # Default confidence threshold for filtering
-        self.MIN_SEGMENTS_FOR_QUALITY = 5  # Minimum segments for quality assessment
+        self.TOP_N = self.processing_config.get("top_n_segments", 10)
+        self.CONFIDENCE_THRESHOLD = self.processing_config.get("confidence_threshold", 0.7)
+        self.MIN_SEGMENTS_FOR_QUALITY = self.processing_config.get("min_segments_for_quality", 5)
         
         # GPU setup with memory management
         self._setup_device()
         
         # Predefined object categories
-        self.candidate_labels = [
-            "person", "car", "bus", "bicycle", "motorcycle",
-            "dog", "cat", "bird", "tree", "building", 
-            "road", "sky"
-        ]
+        self.candidate_labels = self.pipeline_config.get("label_mapping", {}).get("candidate_labels", [])
         
         # Initialize models with error handling
         try:
-            self._setup_sam_model()
-            self._setup_classification_model()
-            self._setup_label_classifier()
+            self._setup_components()
             print("✅ Pipeline initialization complete!")
         except Exception as e:
             print(f"❌ Pipeline initialization failed: {e}")
@@ -56,16 +60,16 @@ class ObjectCountingPipeline:
             if self.device == "cuda":
                 print("🔄 Falling back to CPU...")
                 self.device = "cpu"
-                self._setup_sam_model()
-                self._setup_classification_model()
-                self._setup_label_classifier()
+                self._setup_components()
                 print("✅ Pipeline initialized on CPU!")
             else:
                 raise e
     
     def _setup_device(self):
         """Setup device with GPU memory management"""
-        if torch.cuda.is_available():
+        preference = self.pipeline_config.get("device_preference", "cuda")
+        
+        if preference == "cuda" and torch.cuda.is_available():
             self.device = "cuda"
             # Clear GPU cache
             torch.cuda.empty_cache()
@@ -76,58 +80,34 @@ class ObjectCountingPipeline:
             print(f"   Using device: {self.device}")
         else:
             self.device = "cpu"
-            print(f"💻 No GPU available, using CPU")
-    
-    def _setup_sam_model(self):
-        """Setup Segment Anything Model"""
-        print("Setting up SAM model...")
-        
-        checkpoint_path = "sam_vit_b_01ec64.pth"
-        if not os.path.exists(checkpoint_path):
-            print("Downloading SAM checkpoint...")
-            url = "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth"
-            urllib.request.urlretrieve(url, checkpoint_path)
-        
-        self.sam = sam_model_registry["vit_b"](checkpoint=checkpoint_path)
-        self.sam.to(self.device)
-        
-        self.mask_generator = SamAutomaticMaskGenerator(
-            model=self.sam,
-            points_per_side=16,
-            pred_iou_thresh=0.7,
-            stability_score_thresh=0.85,
-            min_mask_region_area=500,
-        )
-        print("SAM model ready!")
-    
-    def _setup_classification_model(self):
-        """Setup ResNet-50 classification model"""
-        print("Setting up ResNet-50 model...")
-        
-        self.image_processor = AutoImageProcessor.from_pretrained("microsoft/resnet-50")
-        self.class_model = AutoModelForImageClassification.from_pretrained("microsoft/resnet-50")
-        
-        # Move ResNet model to GPU
-        self.class_model.to(self.device)
-        print(f"ResNet-50 model ready on {self.device}!")
-    
-    def _setup_label_classifier(self):
-        """Setup zero-shot label classifier"""
-        print("Setting up zero-shot classifier...")
-        
-        # Setup with GPU device if available
-        device_id = 0 if self.device == "cuda" else -1
-        self.label_classifier = pipeline(
-            "zero-shot-classification", 
-            model="typeform/distilbert-base-uncased-mnli",
-            device=device_id
-        )
-        
-        print(f"Zero-shot classifier ready on {self.device}!")
-    
+            print(f"💻 Using device: {self.device}")
+
+    def _setup_components(self):
+        """Setup pipeline components"""
+        # Segmentation
+        seg_config = self.pipeline_config.get("segmentation", {})
+        if seg_config.get("type") == "sam":
+            self.segmenter = SAMSegmenter(seg_config, self.device)
+        else:
+            raise ValueError(f"Unknown segmentation type: {seg_config.get('type')}")
+            
+        # Classification
+        class_config = self.pipeline_config.get("classification", {})
+        if class_config.get("type") == "resnet50":
+            self.classifier = ResNetClassifier(class_config, self.device)
+        else:
+             raise ValueError(f"Unknown classification type: {class_config.get('type')}")
+
+        # Label Mapping
+        label_config = self.pipeline_config.get("label_mapping", {})
+        if label_config.get("type") == "zero_shot":
+            self.label_mapper = ZeroShotLabelMapper(label_config, self.device)
+        else:
+             raise ValueError(f"Unknown label mapping type: {label_config.get('type')}")
+
     def segment_image(self, image):
         """
-        Step 1: Segment image using SAM
+        Step 1: Segment image using Segmenter
         
         Args:
             image (PIL.Image): Input image
@@ -137,8 +117,8 @@ class ObjectCountingPipeline:
         """
         height, width = image.size[1], image.size[0]
         
-        # Generate masks using SAM
-        masks = self.mask_generator.generate(np.array(image))
+        # Generate masks using Segmenter
+        masks = self.segmenter.generate_masks(image)
         masks_sorted = sorted(masks, key=lambda x: x['area'], reverse=True)
         
         # Create panoptic segmentation map
@@ -194,7 +174,7 @@ class ObjectCountingPipeline:
     
     def classify_segments(self, segments):
         """
-        Step 2: Classify each segment using ResNet-50
+        Step 2: Classify each segment using Classifier
         
         Args:
             segments (list): List of image segments
@@ -202,62 +182,20 @@ class ObjectCountingPipeline:
         Returns:
             tuple: (predicted_classes, confidence_scores)
         """
-        predicted_classes = []
-        confidence_scores = []
-        
-        for segment in segments:
-            inputs = self.image_processor(images=segment, return_tensors="pt")
-            
-            # Move inputs to GPU if available
-            if self.device == "cuda":
-                inputs = {k: v.to(self.device) for k, v in inputs.items()}
-            
-            with torch.no_grad():  # Optimize GPU memory
-                outputs = self.class_model(**inputs)
-                logits = outputs.logits
-                
-                # Apply softmax to get probabilities
-                probabilities = F.softmax(logits, dim=-1)
-                max_prob, predicted_class_idx = torch.max(probabilities, dim=-1)
-                
-                predicted_class = self.class_model.config.id2label[predicted_class_idx.item()]
-                confidence = max_prob.item()
-                
-                predicted_classes.append(predicted_class)
-                confidence_scores.append(confidence)
-        
-        # Clean up GPU memory after classification
-        if self.device == "cuda":
-            torch.cuda.empty_cache()
-        
-        return predicted_classes, confidence_scores
+        return self.classifier.classify_batch(segments)
     
     def map_to_categories(self, predicted_classes, classification_confidences):
         """
-        Step 3: Map ResNet predictions to predefined categories using zero-shot classification
+        Step 3: Map predictions to predefined categories using Label Mapper
         
         Args:
-            predicted_classes (list): ResNet predicted class names
+            predicted_classes (list): Predicted class names
             classification_confidences (list): Confidence scores from classification
             
         Returns:
             tuple: (mapped_labels, final_confidences)
         """
-        labels = []
-        final_confidences = []
-        
-        for predicted_class, class_confidence in zip(predicted_classes, classification_confidences):
-            result = self.label_classifier(predicted_class, candidate_labels=self.candidate_labels)
-            label = result['labels'][0]  # Get the most confident label
-            mapping_confidence = result['scores'][0]  # Get confidence of mapping
-            
-            # Combine classification and mapping confidences
-            combined_confidence = (class_confidence + mapping_confidence) / 2
-            
-            labels.append(label)
-            final_confidences.append(combined_confidence)
-        
-        return labels, final_confidences
+        return self.label_mapper.map_labels(predicted_classes, classification_confidences)
     
     def apply_confidence_threshold(self, segments, labels, confidences, threshold=None):
         """
@@ -500,36 +438,27 @@ class ObjectCountingPipeline:
             for obj_type, count in object_counts.items()
         ]
         
-        # Calculate total objects
-        total_objects = sum(object_counts.values())
+        # Sort by count (descending)
+        objects_list.sort(key=lambda x: x['count'], reverse=True)
         
-        # Step 5: Calculate confidence aggregation
+        # Calculate confidence aggregation
         confidence_metrics = self.aggregate_confidences(filtered_confidences)
         
-        # Step 6: Generate quality assessment
+        # Generate quality assessment
         quality_flags = self.generate_quality_flags(
             confidence_metrics["average_confidence"], 
             total_segments, 
             len(filtered_segments)
         )
         
-        # Final stage
-        if monitor and monitor.is_monitoring:
-            monitor.update_stage("finalizing")
-        
         processing_time = time.time() - start_time
         
         return {
             "objects": objects_list,
-            "total_objects": total_objects,
             "total_segments": total_segments,
             "filtered_segments": len(filtered_segments),
-            "all_detected_objects": filtered_labels,  # Use filtered results
             "processing_time": round(processing_time, 2),
             "confidence_metrics": confidence_metrics,
             "quality_assessment": quality_flags,
             "confidence_threshold_used": confidence_threshold or self.CONFIDENCE_THRESHOLD
         }
-
-
-

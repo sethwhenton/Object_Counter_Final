@@ -92,7 +92,12 @@ pipeline_error = None
 
 try:
     from models.pipeline import ObjectCountingPipeline
-    pipeline = ObjectCountingPipeline()
+    from models.config_loader import load_config
+    
+    # Load pipeline configuration
+    pipeline_config = load_config()
+    
+    pipeline = ObjectCountingPipeline(pipeline_config)
     print("✅ AI Pipeline initialized successfully!")
 except Exception as e:
     pipeline_error = str(e)
