@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+python-multipart
+torch
+torchvision
+transformers
+segment-anything
+numpy
+scipy
+Pillow
+tqdm
+requests
+opencv-python
