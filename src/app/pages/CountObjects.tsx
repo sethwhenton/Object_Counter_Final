@@ -7,7 +7,7 @@ import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
 import { authService } from "../services/auth";
-import { countObjects, submitCorrection, getUserModels, CountResult, TrainedModel } from "../services/ai";
+import { countObjects, submitCorrection, retrainFromFeedback, getUserModels, CountResult, TrainedModel } from "../services/ai";
 import { Upload, AlertTriangle, X, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../components/ui/utils";
@@ -37,6 +37,7 @@ export function CountObjects() {
   const [result, setResult] = useState<CountResult | null>(null);
   const [correctionValue, setCorrectionValue] = useState("");
   const [showRestricted, setShowRestricted] = useState(false);
+  const [isRetraining, setIsRetraining] = useState(false);
   
   const [models, setModels] = useState<TrainedModel[]>([]);
 
@@ -127,6 +128,38 @@ export function CountObjects() {
     } catch (e) {
       console.error("[CountObjects] correction failed", e);
       toast.error("Failed to save correction");
+    }
+  };
+
+  const handleImproveFromCorrection = async () => {
+    if (!result || !username || result.correctedCount === undefined) {
+      toast.error("Save a correction before improving the model");
+      return;
+    }
+
+    setIsRetraining(true);
+    try {
+      const retrainResult = await retrainFromFeedback(
+        username,
+        result.objectType,
+        result.mode === "few-shot" ? result.modelId : undefined,
+        result.objectType
+      );
+
+      const refreshedModels = await getUserModels(username);
+      setModels(refreshedModels);
+
+      toast.success(
+        retrainResult.updatedExisting
+          ? `Updated model "${retrainResult.name}" using your corrections`
+          : `Created model "${retrainResult.name}" from your corrections`
+      );
+    } catch (e: any) {
+      const msg = e?.response?.data?.detail ?? "Failed to improve model from correction";
+      console.error("[CountObjects] feedback retrain failed", msg);
+      toast.error(msg);
+    } finally {
+      setIsRetraining(false);
     }
   };
 
@@ -353,7 +386,7 @@ export function CountObjects() {
                       <p className="text-2xl font-bold mt-1 text-blue-900">
                         {result.correctedCount ?? result.predictedCount}
                       </p>
-                      {result.correctedCount && (
+                      {result.correctedCount !== undefined && (
                         <p className="text-xs text-blue-900 mt-1">Corrected</p>
                       )}
                     </div>
@@ -362,6 +395,26 @@ export function CountObjects() {
                       <p className="text-2xl font-bold mt-1">{result.confidence}%</p>
                     </div>
                   </div>
+
+                  {result.segments.length > 0 && (
+                    <div className="pt-4 border-t space-y-3">
+                      <Label className="text-sm font-medium">Segmentation Previews</Label>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        {result.segments.map((segment) => (
+                          <div key={`${segment.index}-${segment.imageUrl}`} className="space-y-1">
+                            <img
+                              src={segment.imageUrl}
+                              alt={`Segment ${segment.index}`}
+                              className="w-full h-20 object-cover rounded-md border"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Match: {(segment.similarity * 100).toFixed(0)}%
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Correction Input */}
                   <div className="pt-4 border-t">
@@ -384,6 +437,14 @@ export function CountObjects() {
                         Save
                       </Button>
                     </div>
+                    <Button
+                      onClick={handleImproveFromCorrection}
+                      disabled={isRetraining || result.correctedCount === undefined}
+                      variant="outline"
+                      className="mt-3 w-full"
+                    >
+                      {isRetraining ? "Improving model..." : "Improve model with correction"}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

@@ -9,6 +9,14 @@
  */
 import api from "./api";
 
+const API_BASE_URL = (api.defaults.baseURL as string) ?? "http://localhost:8000";
+
+export interface SegmentPreview {
+  imageUrl: string;
+  similarity: number;
+  index: number;
+}
+
 export interface CountResult {
   id: string;
   username: string;
@@ -19,6 +27,7 @@ export interface CountResult {
   imageUrl: string;           // local blob URL for display (not stored in backend)
   mode: "zero-shot" | "few-shot";
   modelId?: string;
+  segments: SegmentPreview[];
   timestamp: string;
   isRestricted?: boolean;
 }
@@ -27,6 +36,14 @@ export interface TrainedModel {
   id: string;
   name: string;
   trainingImageCount: number;
+  createdAt: string;
+}
+
+export interface RetrainFeedbackResult {
+  modelId: string;
+  name: string;
+  trainingImageCount: number;
+  updatedExisting: boolean;
   createdAt: string;
 }
 
@@ -72,6 +89,13 @@ export async function countObjects(
     imageUrl,                 // keep local blob URL for rendering
     mode: data.mode,
     modelId,
+    segments: Array.isArray(data.segments)
+      ? data.segments.map((segment: any) => ({
+          imageUrl: `${API_BASE_URL}${segment.image_url}`,
+          similarity: Number(segment.similarity ?? 0),
+          index: Number(segment.index ?? 0),
+        }))
+      : [],
     timestamp: data.timestamp,
     isRestricted: data.is_restricted ?? false,
   };
@@ -167,4 +191,31 @@ export async function submitCorrection(
   console.log(`[ai] submitting correction: record=${recordId}, count=${correctedCount}...`);
   await api.post("/correct", { record_id: recordId, corrected_count: correctedCount });
   console.log("[ai] ✓ correction saved");
+}
+
+// ── Retrain from corrected feedback ─────────────────────────────────────────
+export async function retrainFromFeedback(
+  username: string,
+  objectType: string,
+  modelId?: string,
+  modelName?: string
+): Promise<RetrainFeedbackResult> {
+  console.log(`[ai] retraining from feedback for "${objectType}"...`);
+  const { data } = await api.post("/train/retrain-from-feedback", {
+    username,
+    object_type: objectType,
+    model_id: modelId,
+    model_name: modelName,
+  });
+
+  const result: RetrainFeedbackResult = {
+    modelId: data.model_id,
+    name: data.name,
+    trainingImageCount: data.training_image_count,
+    updatedExisting: data.updated_existing,
+    createdAt: data.created_at,
+  };
+
+  console.log(`[ai] ✓ feedback retrain complete (model=${result.name})`);
+  return result;
 }

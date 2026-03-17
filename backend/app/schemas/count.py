@@ -1,6 +1,12 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Optional, List
 from datetime import datetime
+
+
+class SegmentPreview(BaseModel):
+    image_url: str
+    similarity: float
+    index: int
 
 
 class CountResponse(BaseModel):
@@ -11,6 +17,7 @@ class CountResponse(BaseModel):
     predicted_count: int
     confidence: float
     is_restricted: bool = False
+    segments: List[SegmentPreview] = Field(default_factory=list)
     timestamp: datetime
 
     class Config:
@@ -30,6 +37,21 @@ class TrainResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class RetrainFromFeedbackRequest(BaseModel):
+    username: str
+    object_type: str
+    model_id: Optional[str] = None
+    model_name: Optional[str] = None
+
+
+class RetrainFromFeedbackResponse(BaseModel):
+    model_id: str
+    name: str
+    training_image_count: int
+    updated_existing: bool
+    created_at: datetime
 
 
 class UserModelResponse(BaseModel):
